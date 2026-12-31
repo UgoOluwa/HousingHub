@@ -19,4 +19,10 @@ public record UpdatePropertyDto(
     double? Latitude,
     double? Longitude,
     int? Bedrooms = null,
-    int? Bathrooms = null);
+    int? Bathrooms = null,
+
+    /// <summary>
+    /// The most of a candidate's income this owner will let rent take, as a
+    /// percentage. Null leaves it at the platform default.
+    /// </summary>
+    int? MaxRentToIncomePercent = null);

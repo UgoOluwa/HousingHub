@@ -163,6 +163,17 @@ public class Property : BaseEntity
     /// <summary>The existing property this one was flagged as a possible duplicate of. Null unless <see cref="IsFlaggedDuplicate"/> is set.</summary>
     public Guid? PossibleDuplicateOfPropertyId { get; set; }
 
+    /// <summary>
+    /// The most of a renter's income this owner will let rent take, as a percentage.
+    /// </summary>
+    /// <remarks>
+    /// Per listing rather than one platform-wide rule, because landlords differ and
+    /// a rigid formula rejects the self-employed applicant a relaxed owner would
+    /// happily take. Null means the platform default — see
+    /// <see cref="Rules.AffordabilityCalculator"/>.
+    /// </remarks>
+    public int? MaxRentToIncomePercent { get; set; }
+
     public Property() { }
 
     public Property(string title, string description, PropertyType propertyType, decimal price, PropertyAvailability availability, PropertyLeaseType propertyLeaseType)

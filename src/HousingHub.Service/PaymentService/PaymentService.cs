@@ -614,6 +614,7 @@ public class PaymentService : IPaymentService
             VerificationSubjectType.Business => PaymentPurpose.BusinessVerification,
             VerificationSubjectType.Property => PaymentPurpose.PropertyVerification,
             VerificationSubjectType.Identity => PaymentPurpose.IdentityVerification,
+            VerificationSubjectType.Financial => PaymentPurpose.AffordabilityCheck,
             _ => (PaymentPurpose?)null,
         };
 

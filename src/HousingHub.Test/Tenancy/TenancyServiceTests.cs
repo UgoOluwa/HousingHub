@@ -3,6 +3,7 @@ using HousingHub.Core.CustomResponses;
 using HousingHub.Data.RepositoryInterfaces.Common;
 using HousingHub.Model.Entities;
 using HousingHub.Model.Enums;
+using HousingHub.Model.Rules;
 using HousingHub.Service.Commons.Email;
 using HousingHub.Service.NotificationService.Interfaces;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -53,6 +54,10 @@ public class TenancyServiceTests
             new Customer("Ada", "Obi", "ada@test.com", "08000000000", CustomerType.Customer, "hash")
             {
                 Id = CandidateId,
+
+                // Verified by default so the tests that are about something else stay
+                // about that. The gate itself is exercised deliberately below.
+                IsKycVerified = true,
             });
 
         _sut = new TenancyServiceImpl(
@@ -110,6 +115,176 @@ public class TenancyServiceTests
     }
 
     // ── selecting ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Sets the candidate's own record, which the gate and the band both read.
+    /// </summary>
+    private Customer GivenCandidate(
+        bool identityVerified = true,
+        long? annualIncomeKobo = null,
+        DateTime? incomeExpiresAt = null)
+    {
+        var customer = new Customer("Ada", "Obi", "ada@test.com", "08000000000", CustomerType.Customer, "hash")
+        {
+            Id = CandidateId,
+            IsKycVerified = identityVerified,
+            VerifiedAnnualIncomeKobo = annualIncomeKobo,
+            FinancialVerificationExpiresAt = incomeExpiresAt,
+        };
+
+        _unitOfWork.Setup(u => u.CustomerQueries.GetByIdAsync(It.IsAny<Guid>())).ReturnsAsync(customer);
+        _unitOfWork
+            .Setup(u => u.CustomerQueries.GetManyByAsync(
+                It.IsAny<Expression<Func<Customer, Guid>>>(), It.IsAny<IEnumerable<Guid>>()))
+            .ReturnsAsync(new List<Customer> { customer });
+
+        return customer;
+    }
+
+    // ── the identity gate ────────────────────────────────────────
+
+    /// <summary>
+    /// From selection onward the candidate signs an agreement and money moves. Both
+    /// of those need to belong to a person we have identified, not to an email
+    /// address.
+    /// </summary>
+    [Fact]
+    public async Task Select_AnUnverifiedCandidate_IsRefused()
+    {
+        GivenProperty();
+        GivenInspection();
+        GivenCandidate(identityVerified: false);
+
+        var result = await _sut.SelectCandidateAsync(PropertyId, CandidateId, OwnerId);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Empty(_inserted);
+    }
+
+    /// <summary>
+    /// A refusal that only reaches the owner is a dead end: the owner cannot clear
+    /// it. The person who can has to be told.
+    /// </summary>
+    [Fact]
+    public async Task Select_AnUnverifiedCandidate_AsksThemToVerify()
+    {
+        GivenProperty();
+        GivenInspection();
+        GivenCandidate(identityVerified: false);
+
+        await _sut.SelectCandidateAsync(PropertyId, CandidateId, OwnerId);
+
+        _email.Verify(
+            e => e.SendCandidateIdentityNeededAsync("ada@test.com", "Ada", "Omolayo Estate"),
+            Times.Once);
+    }
+
+    /// <summary>
+    /// A refused selection must leave the listing exactly as it found it, or an owner
+    /// is left with a property marked under offer to a tenancy that was never created.
+    /// </summary>
+    [Fact]
+    public async Task Select_AnUnverifiedCandidate_LeavesTheListingAvailable()
+    {
+        var property = GivenProperty();
+        GivenInspection();
+        GivenCandidate(identityVerified: false);
+
+        await _sut.SelectCandidateAsync(PropertyId, CandidateId, OwnerId);
+
+        Assert.Equal(PropertyAvailability.Available, property.Availability);
+    }
+
+    /// <summary>
+    /// Affordability informs, it does not gate. A guarantor, savings or family
+    /// support are ordinary here and none of them appear in a rent-to-income ratio,
+    /// so the owner keeps the decision.
+    /// </summary>
+    [Fact]
+    public async Task Select_ACandidateTheFormulaGradesStretched_IsStillAllowed()
+    {
+        GivenProperty();
+        GivenInspection();
+
+        // Rent 350,000 against an income of 400,000: well over any threshold.
+        GivenCandidate(identityVerified: true, annualIncomeKobo: 400_000_00L);
+
+        var result = await _sut.SelectCandidateAsync(PropertyId, CandidateId, OwnerId);
+
+        Assert.True(result.IsSuccessful);
+        Assert.Single(_inserted);
+    }
+
+    // ── the band on the candidate list ───────────────────────────
+
+    [Fact]
+    public async Task Candidates_WithNoIncomeOnFile_ReadAsUnverified()
+    {
+        GivenProperty();
+        GivenInspection();
+        GivenCandidate(annualIncomeKobo: null);
+
+        var result = await _sut.GetCandidatesAsync(PropertyId, OwnerId);
+
+        var candidate = Assert.Single(result.Data!);
+        Assert.Equal(AffordabilityBand.Unverified, candidate.Affordability);
+    }
+
+    [Fact]
+    public async Task Candidates_CarryTheBandForTheRentBeingAsked()
+    {
+        GivenProperty(price: 350_000m);
+        GivenInspection();
+
+        // 3.5m income against 350,000 rent: 10%, comfortably inside the default.
+        GivenCandidate(annualIncomeKobo: 3_500_000_00L);
+
+        var result = await _sut.GetCandidatesAsync(PropertyId, OwnerId);
+
+        var candidate = Assert.Single(result.Data!);
+        Assert.Equal(AffordabilityBand.Comfortable, candidate.Affordability);
+    }
+
+    /// <summary>
+    /// A figure from a payslip two years old says what somebody earned two years ago,
+    /// which in this economy is a different number. A lapsed one must read the same
+    /// as none at all rather than keep vouching for them.
+    /// </summary>
+    [Fact]
+    public async Task Candidates_WithALapsedIncome_ReadAsUnverified()
+    {
+        GivenProperty();
+        GivenInspection();
+        GivenCandidate(
+            annualIncomeKobo: 3_500_000_00L,
+            incomeExpiresAt: DateTime.UtcNow.AddDays(-1));
+
+        var result = await _sut.GetCandidatesAsync(PropertyId, OwnerId);
+
+        var candidate = Assert.Single(result.Data!);
+        Assert.Equal(AffordabilityBand.Unverified, candidate.Affordability);
+    }
+
+    /// <summary>
+    /// The owner's own threshold is what the band is measured against, not the
+    /// platform default.
+    /// </summary>
+    [Fact]
+    public async Task Candidates_AreGradedAgainstTheOwnersOwnThreshold()
+    {
+        var property = GivenProperty(price: 350_000m);
+        property.MaxRentToIncomePercent = 55;
+        GivenInspection();
+
+        // 50% of income: over the 40% default, inside this owner's 55%.
+        GivenCandidate(annualIncomeKobo: 700_000_00L);
+
+        var result = await _sut.GetCandidatesAsync(PropertyId, OwnerId);
+
+        var candidate = Assert.Single(result.Data!);
+        Assert.Equal(AffordabilityBand.Adequate, candidate.Affordability);
+    }
+
 
     [Fact]
     public async Task Select_AChosenCandidate_CreatesTheTenancy()

@@ -150,6 +150,19 @@ public interface IEmailService
     /// that changes where somebody is going to live. Carries the rent so the figure
     /// they were chosen at is on the record from the start.
     /// </remarks>
+    /// <summary>
+    /// Asks a chosen candidate to confirm their identity so the owner can proceed.
+    /// </summary>
+    /// <remarks>
+    /// Goes to the candidate rather than the owner because they are the only person
+    /// who can clear it. Names no document: what satisfies the check is the
+    /// verification flow's business, and listing it here would go stale.
+    /// </remarks>
+    Task<bool> SendCandidateIdentityNeededAsync(
+        string toEmail,
+        string firstName,
+        string propertyTitle);
+
     Task<bool> SendTenancyCandidateSelectedAsync(
         string toEmail,
         string firstName,

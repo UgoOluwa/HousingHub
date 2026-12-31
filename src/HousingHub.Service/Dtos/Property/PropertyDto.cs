@@ -101,4 +101,15 @@ public record PropertyDto(
     /// <summary>Bedroom count, or null when the lister did not state one — see Property.Bedrooms.</summary>
     int? Bedrooms = null,
     /// <summary>Bathroom count, or null when the lister did not state one.</summary>
-    int? Bathrooms = null);
+    int? Bathrooms = null,
+
+    /// <summary>
+    /// The most of a candidate's income this owner will let the rent take, or null
+    /// for the platform default.
+    /// </summary>
+    /// <remarks>
+    /// Returned so the owner's own form can show what they set. It changes only how
+    /// their candidate list is graded for them and says nothing about any candidate,
+    /// so it is safe on a listing a renter can read.
+    /// </remarks>
+    int? MaxRentToIncomePercent = null);

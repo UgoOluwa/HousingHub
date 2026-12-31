@@ -529,6 +529,16 @@ public class VerificationService : IVerificationService
 
                 if (documents.Any(d => d.Status == DocumentReviewStatus.Rejected))
                     return Fail<bool>(ResponseMessages.VerificationDocumentsNotAllReviewed);
+
+                // A financial approval that records no figure approves nothing: the
+                // whole output of the case is the income, and without it the band
+                // an owner sees would stay "not checked" while the case read as
+                // approved — the two disagreeing about the same person.
+                if (verificationCase.SubjectType == VerificationSubjectType.Financial
+                    && request.VerifiedAnnualIncomeKobo is not > 0)
+                {
+                    return Fail<bool>(ResponseMessages.VerificationIncomeRequired);
+                }
             }
 
             // A case is only current until its shortest-lived document lapses.
@@ -550,7 +560,7 @@ public class VerificationService : IVerificationService
             await _unitOfWork.VerificationCaseCommands.UpdateAsync(verificationCase);
             await _unitOfWork.SaveAsync();
 
-            await ApplyOutcomeAsync(verificationCase, documents);
+            await ApplyOutcomeAsync(verificationCase, documents, request.VerifiedAnnualIncomeKobo);
             await NotifyDecisionAsync(verificationCase);
 
             return Ok<bool>(true);
@@ -587,7 +597,9 @@ public class VerificationService : IVerificationService
     /// </para>
     /// </remarks>
     private async Task ApplyOutcomeAsync(
-        VerificationCase verificationCase, IReadOnlyList<VerificationDocument> documents)
+        VerificationCase verificationCase,
+        IReadOnlyList<VerificationDocument> documents,
+        long? verifiedAnnualIncomeKobo = null)
     {
         if (verificationCase.Status != VerificationCaseStatus.Approved) return;
 
@@ -611,6 +623,26 @@ public class VerificationService : IVerificationService
                         NumberFrom(documents, VerificationDocumentType.CacCertificate) ?? customer.CacNumber;
                     customer.LasreraPermitNumber =
                         NumberFrom(documents, VerificationDocumentType.LasreraPermit) ?? customer.LasreraPermitNumber;
+
+                    await _unitOfWork.CustomerCommands.UpdateAsync(customer);
+                    await _unitOfWork.SaveAsync();
+                    break;
+                }
+
+                case VerificationSubjectType.Financial:
+                {
+                    var customer = await _unitOfWork.CustomerQueries.GetByIdAsync(verificationCase.SubjectId);
+                    if (customer is null) return;
+
+                    customer.VerifiedAnnualIncomeKobo = verifiedAnnualIncomeKobo;
+                    customer.FinancialVerifiedAt = verificationCase.DecidedAt;
+
+                    // Income ages faster than identity, so a financial case expires
+                    // on the earliest of its documents and, failing that, a year. A
+                    // payslip from two years ago says what somebody earned two years
+                    // ago, which in this economy is a different number.
+                    customer.FinancialVerificationExpiresAt =
+                        verificationCase.ExpiresAt ?? verificationCase.DecidedAt?.AddYears(1);
 
                     await _unitOfWork.CustomerCommands.UpdateAsync(customer);
                     await _unitOfWork.SaveAsync();
