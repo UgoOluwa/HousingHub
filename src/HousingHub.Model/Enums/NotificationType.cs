@@ -55,6 +55,9 @@ public enum NotificationType
     /// so it goes out in-app and by email rather than relying on them opening the app.
     /// </remarks>
     [Description("Selected For Property")]
+    /// <summary>A candidate was chosen but has not verified who they are yet.</summary>
+    CandidateIdentityNeeded = 23,
+
     TenancyCandidateSelected = 11,
 
     /// <summary>The owner pulled out before the let completed.</summary>

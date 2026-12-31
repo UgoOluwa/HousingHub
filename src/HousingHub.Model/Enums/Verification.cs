@@ -26,6 +26,23 @@ public enum VerificationSubjectType
     /// docs/phase-1-readiness-and-phase-2-plan.md. Nothing writes it yet.
     /// </summary>
     Identity = 3,
+
+    /// <summary>
+    /// A renter's ability to pay the rent.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Run after identity and never before: there is no point assessing the
+    /// finances of somebody who may not be who they say they are.
+    /// </para>
+    /// <para>
+    /// Produces a verified annual income, from which an affordability band is
+    /// computed per property. The owner sees the band, never the documents and
+    /// never the figure — see <c>docs/transaction-lifecycle-plan.md</c>. Raw
+    /// statements invite judgements a landlord is not qualified to make.
+    /// </para>
+    /// </remarks>
+    Financial = 4,
 }
 
 /// <summary>
@@ -101,6 +118,36 @@ public enum VerificationDocumentType
     // ── Identity (60–79), reserved for the KYC migration ────────
     [Description("Government-issued ID")]
     GovernmentIssuedId = 60,
+
+    // ── Financial ───────────────────────────────────────────────
+    // Several routes to the same figure, because a large share of Nigerian
+    // renters are informally employed and thinly banked. A set tuned only to
+    // payslips rejects people who can genuinely pay, which is the exclusion this
+    // product exists to undo rather than reproduce.
+
+    [Description("Recent payslip")]
+    Payslip = 80,
+
+    [Description("Bank statement")]
+    BankStatement = 81,
+
+    [Description("Letter of employment")]
+    LetterOfEmployment = 82,
+
+    /// <summary>For somebody who trades rather than draws a salary.</summary>
+    [Description("Business account statement")]
+    BusinessAccountStatement = 83,
+
+    /// <summary>
+    /// Somebody who will cover the rent if the tenant cannot.
+    /// </summary>
+    /// <remarks>
+    /// Its own document because for many applicants here it is the honest answer
+    /// to affordability, not a fallback — and a formula that cannot accept it
+    /// declines people a landlord would happily take.
+    /// </remarks>
+    [Description("Guarantor's letter")]
+    GuarantorLetter = 84,
 }
 
 /// <summary>State of one uploaded document within a case.</summary>

@@ -64,6 +64,45 @@ public class Customer : BaseEntity
     public string? IdDocumentUrl { get; set; } = null!;
     public DateTime? KycSubmittedAt { get; set; }
     public bool IsKycVerified { get; set; } = false;
+
+    // ── Affordability ───────────────────────────────────────────
+
+    /// <summary>
+    /// Annual income a reviewer established from documents, in kobo.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Never shown to an owner. They see a band computed from it against their own
+    /// rent — see <see cref="Enums.AffordabilityBand"/>. Handing over the figure
+    /// invites judgements a landlord is not qualified to make, and the band answers
+    /// the only question they actually have.
+    /// </para>
+    /// <para>
+    /// A reviewer's reading of payslips, statements or a guarantor's letter, not a
+    /// number the customer typed. When an open-banking provider is connected it
+    /// writes the same field, which is why the interface here is the figure rather
+    /// than the method.
+    /// </para>
+    /// </remarks>
+    public long? VerifiedAnnualIncomeKobo { get; set; }
+
+    public DateTime? FinancialVerifiedAt { get; set; }
+
+    /// <summary>
+    /// When the figure stops being evidence.
+    /// </summary>
+    /// <remarks>
+    /// Income ages faster than identity. A payslip from two years ago says what
+    /// somebody earned two years ago, and in this economy that is a different
+    /// number.
+    /// </remarks>
+    public DateTime? FinancialVerificationExpiresAt { get; set; }
+
+    /// <summary>True while there is a figure and it has not lapsed.</summary>
+    [DynamoDBIgnore]
+    public bool HasCurrentIncome =>
+        VerifiedAnnualIncomeKobo is > 0
+        && (FinancialVerificationExpiresAt is null || FinancialVerificationExpiresAt > DateTime.UtcNow);
     /// <summary>Set when an admin rejects a KYC submission; cleared on the next submission or approval.</summary>
     public string? KycRejectionReason { get; set; }
 

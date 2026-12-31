@@ -38,7 +38,22 @@ public record TenancyCandidateDto(
     string? Name,
     Guid InspectionId,
     DateTime InspectedOn,
-    bool IsIdentityVerified);
+    bool IsIdentityVerified,
+
+    /// <summary>
+    /// How comfortably this person's verified income covers this rent.
+    /// </summary>
+    /// <remarks>
+    /// A band, never the income and never the documents. The owner gets the verdict
+    /// because that is the question they have; the rest invites judgements they are
+    /// not qualified to make and us a discrimination claim.
+    /// <para>
+    /// Informs the decision and does not gate it. An owner may choose somebody the
+    /// formula grades Stretched — a guarantor, savings or family support are
+    /// ordinary here and none of them appear in a ratio.
+    /// </para>
+    /// </remarks>
+    AffordabilityBand Affordability = AffordabilityBand.Unverified);
 
 /// <summary>Picks a candidate. The property comes from the route.</summary>
 public record SelectCandidateDto(Guid CustomerId);
