@@ -236,6 +236,10 @@ public static class ResponseMessages
     /// <summary>Worker summary. Pluralised properly rather than emitting "reminder(s)".</summary>
     // ── Payout accounts ──────────────────────────────────────────
 
+    public const string TenancyCandidateNotIdentityVerified = "This person hasn't confirmed their identity yet. We've asked them to, and you'll be able to choose them once they have.";
+
+    public const string VerificationIncomeRequired = "Record the annual income you established from the documents before approving this one. The figure is the whole point of the check.";
+
     public const string PayoutAccountSaved = "Saved. Rent for your properties will be paid into this account.";
 
     /// <summary>

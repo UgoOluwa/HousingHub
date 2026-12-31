@@ -44,6 +44,12 @@ public static class VerificationRequirements
 
             VerificationSubjectType.Identity => [VerificationDocumentType.GovernmentIssuedId],
 
+            // Any one of several, handled as an alternative group below. A large
+            // share of Nigerian renters are informally employed and thinly banked,
+            // so demanding a payslip would reject people who can plainly pay — the
+            // exclusion this product exists to undo rather than reproduce.
+            VerificationSubjectType.Financial => [VerificationDocumentType.Payslip],
+
             _ => [],
         };
 
@@ -66,6 +72,20 @@ public static class VerificationRequirements
                     VerificationDocumentType.DeedOfAssignment,
                 ],
             ],
+
+            // Five routes to the same question — can this person pay the rent.
+            // A guarantor's letter counts as much as a payslip, because for many
+            // applicants here it is the honest answer rather than a fallback.
+            VerificationSubjectType.Financial =>
+            [
+                [
+                    VerificationDocumentType.Payslip,
+                    VerificationDocumentType.BankStatement,
+                    VerificationDocumentType.LetterOfEmployment,
+                    VerificationDocumentType.BusinessAccountStatement,
+                    VerificationDocumentType.GuarantorLetter,
+                ],
+            ],
             _ => [],
         };
 
@@ -76,6 +96,13 @@ public static class VerificationRequirements
             VerificationSubjectType.Business => VerificationTier.BusinessVerified,
             VerificationSubjectType.Property => VerificationTier.TitleVerified,
             VerificationSubjectType.Identity => VerificationTier.IdentityVerified,
+
+            // Deliberately no tier. The tiers are a public badge on a listing, and
+            // somebody's ability to pay their rent is nobody's business but the
+            // owner they are applying to — it reaches that owner as a band on one
+            // candidate list, and goes nowhere else.
+            VerificationSubjectType.Financial => VerificationTier.Unverified,
+
             _ => VerificationTier.Unverified,
         };
 

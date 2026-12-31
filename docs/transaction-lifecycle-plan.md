@@ -296,12 +296,31 @@ verification fees, later agency commission. No custody of rent yet.
 Also: the tiered badge system, now that there is something to charge for. Tiers
 rather than one badge, so each level makes a claim that is precisely true.
 
-### Phase 4 — Shortlisting and affordability *(~6–8 weeks)*
+### Phase 4 — Shortlisting and affordability ◐ *partly built*
 
-The flow you described, which I think is the strongest idea in your plan:
+**What is built.** Identity is now a hard gate on shortlisting: selecting a
+candidate who has not verified refuses, and emails the candidate rather than only
+the owner, because the owner reading the refusal cannot clear it. Affordability
+runs as a verification case like any other — five accepted documents, none of them
+required on its own — and a reviewer records the annual income they read off them.
+The owner's candidate list shows a band graded against that listing's own rent,
+and never the figure or the documents. Owners set their own threshold per listing
+(10–60%, default 40%). `AffordabilityCheck` is priced as a payment purpose, so the
+existing bundling rule gives the documented first-property-pays-for-both behaviour
+for free.
 
-1. Owner sees completed inspections for a property
-2. Owner shortlists a candidate → candidate is notified, in-app and by email
+**What is not.** No Mono or open-banking connection — a reviewer reads uploaded
+documents by hand, which is the same stopgap identity is on. No per-property
+re-check pricing and no 30-day discount. No decline-on-affordability path: an
+owner who does not want a candidate simply chooses somebody else, and nobody is
+told they were declined on money grounds. That last one is a deliberate omission
+rather than a missing feature — see step 11 below for what it would have to say
+if it is ever built.
+
+The flow as originally described:
+
+1. Owner sees completed inspections for a property ✅
+2. Owner shortlists a candidate → candidate is notified, in-app and by email ✅
 3. Candidate consents and connects their bank via Mono, or uploads statements
 4. Price assembled: affordability always, **plus ID verification only if this
    person does not already hold it** — so a repeat renter sees a smaller bill and
@@ -310,8 +329,9 @@ The flow you described, which I think is the strongest idea in your plan:
    bundle**, with your margin on top and disclosed
 6. ID check runs first where required; affordability only runs, and is only
    billed, if identity passes
-7. Affordability assessed against **this property's rent**, not in general
-8. Owner sees the verdict report from §2.3
+7. Affordability assessed against **this property's rent**, not in general ✅
+8. Owner sees the verdict report from §2.3 — ✅ as a band, which is as much as
+   §2.3 ever wanted the owner to have
 9. Owner accepts or declines
 10. On accept: listing marked unavailable, candidate notified with next steps
 11. On decline: candidate told clearly and kindly that the owner did not proceed

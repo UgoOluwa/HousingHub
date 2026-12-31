@@ -22,6 +22,16 @@ public enum PaymentPurpose
     PropertyVerification = 3,
 
     /// <summary>
+    /// A shortlisted renter paying to have their ability to cover the rent checked.
+    /// </summary>
+    /// <remarks>
+    /// Charged at shortlist rather than at signup, so nobody pays before an owner is
+    /// seriously interested in them. Identity rides along the first time and is never
+    /// charged again, which makes each further property cheaper than the last.
+    /// </remarks>
+    AffordabilityCheck = 5,
+
+    /// <summary>
     /// A tenant paying to take a property: rent, the owner's fees, our commission
     /// and the processing fee, in one transaction.
     /// </summary>

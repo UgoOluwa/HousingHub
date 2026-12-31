@@ -332,4 +332,82 @@ public class VerificationOutcomeTests
         Assert.NotNull(review.Data!.ReviewContext);
         Assert.True(review.Data.ReviewContext!.Single().ShouldEscalate);
     }
+
+    // ── financial ────────────────────────────────────────────────
+
+    /// <summary>
+    /// The income is the entire output of a financial case. Approving without one
+    /// would leave the case reading approved while every owner still sees the
+    /// candidate as unchecked — two records disagreeing about the same person.
+    /// </summary>
+    [Fact]
+    public async Task ApprovingAFinancialCase_WithNoIncomeRecorded_IsRefused()
+    {
+        GivenCaseUnderReview(VerificationSubjectType.Financial, CustomerId);
+        GivenApprovedDocuments(Document(VerificationDocumentType.Payslip));
+        var customer = GivenCustomer();
+
+        var result = await _sut.DecideCaseAsync(
+            AdminId, CaseId, new DecideCaseDto(VerificationCaseStatus.Approved, "Looks right"));
+
+        Assert.False(result.IsSuccessful);
+        Assert.Null(customer.VerifiedAnnualIncomeKobo);
+    }
+
+    [Fact]
+    public async Task ApprovingAFinancialCase_WritesTheIncomeToTheCustomer()
+    {
+        GivenCaseUnderReview(VerificationSubjectType.Financial, CustomerId);
+        GivenApprovedDocuments(Document(VerificationDocumentType.BankStatement));
+        var customer = GivenCustomer();
+
+        var result = await _sut.DecideCaseAsync(
+            AdminId, CaseId,
+            new DecideCaseDto(VerificationCaseStatus.Approved, "Six months of statements",
+                VerifiedAnnualIncomeKobo: 4_800_000_00L));
+
+        Assert.True(result.IsSuccessful);
+        Assert.Equal(4_800_000_00L, customer.VerifiedAnnualIncomeKobo);
+        Assert.NotNull(customer.FinancialVerifiedAt);
+    }
+
+    /// <summary>
+    /// Income ages faster than identity, so a financial approval must always carry an
+    /// expiry even when none of its documents had one.
+    /// </summary>
+    [Fact]
+    public async Task ApprovingAFinancialCase_AlwaysSetsAnExpiry()
+    {
+        GivenCaseUnderReview(VerificationSubjectType.Financial, CustomerId);
+        GivenApprovedDocuments(Document(VerificationDocumentType.GuarantorLetter, expiresAt: null));
+        var customer = GivenCustomer();
+
+        await _sut.DecideCaseAsync(
+            AdminId, CaseId,
+            new DecideCaseDto(VerificationCaseStatus.Approved, "Guarantor confirmed",
+                VerifiedAnnualIncomeKobo: 2_400_000_00L));
+
+        Assert.NotNull(customer.FinancialVerificationExpiresAt);
+        Assert.True(customer.HasCurrentIncome);
+    }
+
+    /// <summary>
+    /// Ability to pay is nobody's business but the owner being applied to. It must
+    /// never become a badge on a listing.
+    /// </summary>
+    [Fact]
+    public async Task AFinancialApproval_GrantsNoPublicBadge()
+    {
+        GivenCaseUnderReview(VerificationSubjectType.Financial, CustomerId);
+        GivenApprovedDocuments(Document(VerificationDocumentType.Payslip));
+        var customer = GivenCustomer();
+
+        await _sut.DecideCaseAsync(
+            AdminId, CaseId,
+            new DecideCaseDto(VerificationCaseStatus.Approved, "Payslips checked",
+                VerifiedAnnualIncomeKobo: 3_600_000_00L));
+
+        Assert.Equal(VerificationTier.Unverified, customer.BusinessVerificationTier);
+        Assert.False(customer.IsKycVerified);
+    }
 }

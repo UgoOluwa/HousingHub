@@ -837,6 +837,35 @@ internal sealed class ResendEmailService : IEmailService
 
     // ── Tenancies ───────────────────────────────────────────────
 
+    public async Task<bool> SendCandidateIdentityNeededAsync(
+        string toEmail,
+        string firstName,
+        string propertyTitle)
+    {
+        string baseUrl = _configuration["Email:BaseUrl"] ?? "https://localhost";
+
+        string body = $"""
+            {P($"Hi {firstName},")}
+            {P($"The owner of <strong>{propertyTitle}</strong> would like to go ahead with you. Before they can, we need to confirm who you are.")}
+            {P("It takes a few minutes and you only do it once &mdash; every property you apply for after this is covered by the same check.")}
+            {P("We ask because the next steps are a tenancy agreement and a payment, and both of those should belong to a person rather than to an email address. It protects you as much as the owner.")}
+            {P("<strong>There is no fee for this, and we will never ask you to pay rent or a deposit by email, phone call or bank transfer.</strong> Everything happens on the Housing Hub website.")}
+            {Button("Confirm my identity", $"{baseUrl}/verification")}
+            """;
+
+        string html = WrapInLayout(
+            "Confirm your identity to take this property",
+            body,
+            Hero("&#128100;", "One step left"));
+
+        string text =
+            $"Hi {firstName}, the owner of {propertyTitle} would like to go ahead with you. "
+            + "Confirm your identity on the Housing Hub website and they can. It takes a few minutes, you only do it "
+            + "once, and there is no fee. We never ask for payment by email, phone or bank transfer.";
+
+        return await SendAsync(toEmail, "Confirm Your Identity To Take This Property", text, html);
+    }
+
     public async Task<bool> SendTenancyCandidateSelectedAsync(
         string toEmail,
         string firstName,

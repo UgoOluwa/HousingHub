@@ -2,6 +2,7 @@ using HousingHub.Core.CustomResponses;
 using HousingHub.Data.RepositoryInterfaces.Common;
 using HousingHub.Model.Entities;
 using HousingHub.Model.Enums;
+using HousingHub.Model.Rules;
 using HousingHub.Service.Commons.Email;
 using HousingHub.Service.Dtos.Notification;
 using HousingHub.Service.Dtos.Tenancy;
@@ -88,7 +89,11 @@ public class TenancyService : ITenancyService
                         customer is null ? null : $"{customer.FirstName} {customer.LastName}".Trim(),
                         inspection.Id,
                         inspection.ScheduledDate,
-                        customer?.IsKycVerified == true);
+                        customer?.IsKycVerified == true,
+                        AffordabilityCalculator.Grade(
+                            ToKobo(property.Price),
+                            customer?.HasCurrentIncome == true ? customer.VerifiedAnnualIncomeKobo : null,
+                            property.MaxRentToIncomePercent));
                 })
                 .OrderByDescending(c => c.InspectedOn)
                 .ToList();
@@ -126,6 +131,26 @@ public class TenancyService : ITenancyService
             var inspection = await FindCompletedInspectionAsync(propertyId, candidateCustomerId);
             if (inspection is null)
                 return Fail(ResponseMessages.TenancyCandidateNotInspected);
+
+            // Identity is the one hard gate. From here the candidate signs an
+            // agreement and money moves, and both of those need to be attached to a
+            // person we have actually identified rather than to an email address.
+            //
+            // Affordability deliberately does not gate. It reaches the owner as a
+            // band on the candidate list and the decision stays theirs — a guarantor,
+            // savings or family support are ordinary here and none of them show up in
+            // a rent-to-income ratio.
+            var candidate = await _unitOfWork.CustomerQueries.GetByIdAsync(candidateCustomerId);
+            if (candidate is null)
+                return Fail(ResponseMessages.SetNotFoundMessage("candidate"));
+
+            if (!candidate.IsKycVerified)
+            {
+                // Nudge the candidate rather than only refusing the owner: the person
+                // who can clear this is not the one reading the error.
+                await NotifyCandidateIdentityNeededAsync(candidate, property);
+                return Fail(ResponseMessages.TenancyCandidateNotIdentityVerified);
+            }
 
             var tenancy = new Tenancy(
                 propertyId,
@@ -350,6 +375,37 @@ public class TenancyService : ITenancyService
 
         await _emailService.SendTenancyCandidateSelectedAsync(
             tenant.Email, tenant.FirstName, property.Title, tenancy.AgreedRentKobo);
+    }
+
+    /// <summary>
+    /// Tells a candidate that an owner wants them and identity is the only thing in
+    /// the way.
+    /// </summary>
+    /// <remarks>
+    /// Sent to the candidate because they are the only person who can clear it — the
+    /// owner reading the refusal can do nothing about it. Deliberately says that
+    /// somebody chose them: the same sentence is both the good news and the reason to
+    /// act on it today.
+    /// </remarks>
+    private async Task NotifyCandidateIdentityNeededAsync(Customer candidate, Property property)
+    {
+        await NotifyAsync(
+            candidate.Id,
+            property.Id,
+            NotificationType.CandidateIdentityNeeded,
+            "Confirm your identity to take this property",
+            $"The owner of \"{property.Title}\" wants to go ahead with you. Confirm your identity and they can.");
+
+        if (string.IsNullOrWhiteSpace(candidate.Email))
+        {
+            _logger.LogWarning(
+                "Candidate {CustomerId} needs identity verification for property {PropertyId} but has no address to email",
+                candidate.Id, property.Id);
+            return;
+        }
+
+        await _emailService.SendCandidateIdentityNeededAsync(
+            candidate.Email, candidate.FirstName, property.Title);
     }
 
     private async Task NotifyAsync(Guid recipientId, Guid subjectId, NotificationType type, string title, string body)

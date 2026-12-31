@@ -38,7 +38,19 @@ public record ReviewDocumentDto(bool Approved, string? RejectionReason = null);
 /// <summary>The final decision on a case.</summary>
 /// <param name="Outcome">Approved, Rejected, or EscalatedNameMismatch.</param>
 /// <param name="Note">Required for anything other than approval.</param>
-public record DecideCaseDto(VerificationCaseStatus Outcome, string? Note = null);
+/// <summary>
+/// A reviewer's decision on a case.
+/// </summary>
+/// <remarks>
+/// <paramref name="VerifiedAnnualIncomeKobo"/> is required to approve a financial
+/// case and ignored on every other kind. It is the reviewer's reading of the
+/// documents rather than anything the applicant typed, which is the whole value of
+/// the figure.
+/// </remarks>
+public record DecideCaseDto(
+    VerificationCaseStatus Outcome,
+    string? Note = null,
+    long? VerifiedAnnualIncomeKobo = null);
 
 /// <summary>Summary of a case, for lists and queues.</summary>
 public record VerificationCaseDto(
