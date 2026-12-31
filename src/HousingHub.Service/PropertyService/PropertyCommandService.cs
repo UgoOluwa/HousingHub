@@ -3,6 +3,7 @@ using HousingHub.Core.CustomResponses;
 using HousingHub.Data.RepositoryInterfaces.Common;
 using HousingHub.Model.Entities;
 using HousingHub.Model.Enums;
+using HousingHub.Model.Rules;
 using HousingHub.Service.Commons.Email;
 using HousingHub.Service.Commons.FileStorage;
 using HousingHub.Service.Commons.Geocoding;
@@ -379,6 +380,15 @@ public class PropertyCommandService : IPropertyCommandService
             // in this method, and inventing a sentinel for one field would be worse.
             if (request.Bedrooms.HasValue) property.Bedrooms = request.Bedrooms.Value;
             if (request.Bathrooms.HasValue) property.Bathrooms = request.Bathrooms.Value;
+
+            // Clamped on the way in rather than trusted. A 5% threshold would grade
+            // nearly every candidate a stretch and a 95% one nearly none, and either
+            // way the band stops telling the owner anything.
+            if (request.MaxRentToIncomePercent.HasValue)
+            {
+                property.MaxRentToIncomePercent =
+                    AffordabilityCalculator.Clamp(request.MaxRentToIncomePercent.Value);
+            }
             if (request.ContactPersonName != null) property.ContactPersonName = request.ContactPersonName;
             if (request.ContactPersonEmail != null) property.ContactPersonEmail = request.ContactPersonEmail;
             if (request.ContactPersonPhoneNumber != null) property.ContactPersonPhoneNumber = request.ContactPersonPhoneNumber;
